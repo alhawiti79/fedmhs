@@ -67,3 +67,7 @@ code but were not used in the paper.
   secure source and never publish the seed.
 - The personalised model is trained without privacy and must not leave its site.
 - Research code. It is not a medical device and must not be used for diagnosis.
+
+## License
+
+The code is released under the MIT License. The corpora are not included and keep their own terms.
