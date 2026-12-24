@@ -1,0 +1,83 @@
+# FedMHS default configuration. Values marked (paper) match Section 5 of the draft.
+data_root: data/features          # output of scripts/extract_features.py (real data)
+split_seed: null                  # real sites: null = split stored by extract_features; k = redraw with seed k
+silence_center: false             # subtract each participant's silence-frame audio mean (Sec. 5.7, [60])
+results_dir: results
+sites:                            # used with --data real
+  - {name: mmda,  modalities: [text, audio, visual], instrument: HAMD17}
+  - {name: mmpsy, modalities: [text, audio],         instrument: PHQ9}
+  - {name: daic,  modalities: [text, audio, visual], instrument: PHQ8}
+  # Arabic tweets (Maghraby & Ali 2022): text only, 9 PHQ-9 symptom categories, record-level DP,
+  # no screening label. Prepare with scripts/prepare_arabic_tweets.py.
+  - {name: arabic_tw, modalities: [text], instrument: PHQ9, task: symptom_category, enabled: true}
+  # Androids Corpus (Tao et al. 2023): Italian interviews, audio only, clinical diagnosis (no score).
+  # Prepare with scripts/prepare_androids.py, then extract_features.py --modalities audio.
+  - {name: androids, modalities: [audio], instrument: DIAG, enabled: true}
+  # EATD-Corpus (Shen et al. 2022): Chinese answers to 3 questions, audio + text, SDS index (>= 53 depressed).
+  # Prepare with scripts/prepare_eatd.py, then extract_features.py --modalities text audio.
+  - {name: eatd, modalities: [text, audio], instrument: SDS, enabled: true}
+synthetic:
+  n_participants: 200
+  include_arabic: true            # add a synthetic text-only symptom-category site
+
+model:
+  encoder_mode: features          # features | lora (lora needs raw inputs + transformers)
+  hf_models:                      # used only when encoder_mode = lora
+    text: xlm-roberta-base
+    audio: microsoft/wavlm-base-plus
+  lora_r: 8                       # (paper) sweep 4, 8, 16
+  lora_alpha: 16
+  full_finetune: false            # ablation: full fine-tuning instead of LoRA
+  d: 64                           # sweep on Androids (eps 4/8, 200 rounds): 64 > 256 under DP
+  adapter_layers: 2
+  fusion_layers: 2
+  heads: 4
+  max_tokens: 32
+  modality_dropout: 0.3           # (paper, from PP-XMDA)
+  use_items: true                 # ablation: false removes the item heads
+
+loss:
+  sev: 0.5
+  item: 0.5
+  align: 0.1
+  cat: 1.0                        # symptom-category cross-entropy (symptom_category sites)
+
+dp:
+  target_epsilon: null            # set e.g. 4 (or .inf for no noise); overrides sigma
+  sigma: 1.0
+  clip: 1.0                       # tune: median per-participant grad norm of a non-private run
+  clip_without_noise: true
+  per_site_personal_sigma: true   # personal params: each site's own sigma meeting the same epsilon
+  delta: 1.0e-5                   # (paper) < 1 / number of participants
+  expected_batch: 32              # same B at every site; q_s = B / N_s. Larger B = better signal/noise under DP
+  batched_grads: true             # per-participant gradients in one batched backward (falls back to a loop)
+  grad_chunk: 16                  # participants per batched backward; lower it if GPU memory runs out
+
+fl:
+  rounds: 1000                    # one DP step per round (distributed-DP mode)
+  aggregation: modality_aware     # modality_aware | fedavg (ablation)
+  server_lr: 1.0e-3
+  personal_optim: sgd             # sgd | adam (adam collapses noised heads under DP)
+  personal_lr: 0.2
+  personal_momentum: 0.0          # momentum multiplies the per-round noise on personal params
+  personal_decay: 0.02            # DP only: pull personal params towards init each round (post-processing)
+  head_max_norm: 1.0              # DP only: max L2 norm of each output row of personal heads
+  ditto_mu: 0.1                   # (paper) sweep 0.01, 0.1, 1
+  ditto_lr: 1.0e-4
+  ditto_steps: 1                  # 0 disables Ditto
+  secagg_scale: 65536.0
+  eval_every: 100
+
+eval:
+  alphas: [0.05, 0.10, 0.20]
+  mc_samples: 20                  # MC-dropout passes for the PP-XMDA routing baseline
+  n_boot: 2000
+  missing_modality: true          # evaluate every subset of modalities at inference
+  site_audit: true                # site decodability + site-shortcut test (Sec. 5.7)
+  site_audit_perm: 1000           # within-site label permutations
+  fed_conformal:                  # DP federated calibration for sites too small to calibrate alone
+    tau: 1.0                      # histogram noise multiplier: tau=1 -> eps 4.75, tau=2 -> 2.17 (delta=1e-5); 0 = no DP
+    n_bins: 20                    # fewer bins = less accumulated noise
+    public_counts: true           # per-class calibration sizes treated as public metadata
+    # needed pooled class size at alpha=0.1: ~135 (tau=1), ~260 (tau=2); see conformal.min_pooled_n
+    beta: 0.05                    # coverage guarantee holds with prob >= 1 - beta over the noise

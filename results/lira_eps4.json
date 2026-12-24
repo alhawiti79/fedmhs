@@ -1,0 +1,29 @@
+{
+ "pooled": {
+  "auc": 0.455449705799944,
+  "tpr_at_0.1pct_fpr": 0.0,
+  "tpr_at_1pct_fpr": 0.0,
+  "n_members": 166,
+  "n_nonmembers": 43
+ },
+ "sigma": 7.684079360961915,
+ "epsilon_reported": 3.999974473720961,
+ "n_shadow": 4,
+ "rounds": 200,
+ "per_site": {
+  "androids": {
+   "auc": 0.32930756843800324,
+   "tpr_at_0.1pct_fpr": 0.0,
+   "tpr_at_1pct_fpr": 0.0,
+   "n_members": 69,
+   "n_nonmembers": 18
+  },
+  "eatd": {
+   "auc": 0.5641237113402062,
+   "tpr_at_0.1pct_fpr": 0.041237113402061855,
+   "tpr_at_1pct_fpr": 0.041237113402061855,
+   "n_members": 97,
+   "n_nonmembers": 25
+  }
+ }
+}

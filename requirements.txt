@@ -1,0 +1,8 @@
+numpy>=1.26
+scipy>=1.11
+scikit-learn>=1.4
+pandas>=2.1
+pyyaml>=6.0
+torch>=2.2
+transformers>=4.40
+soundfile>=0.12
