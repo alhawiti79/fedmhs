@@ -11,6 +11,7 @@ The paper uses two public corpora: the Androids Corpus (Italian, audio) and EATD
 ```bash
 pip install -r requirements.txt
 python scripts/paper_tables.py
+python scripts/simulate_calibration.py   # Section 4.4: coverage and pool size, synthetic scores only
 ```
 
 ## Tests
